@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FT Engenharia e Construções | Construção Civil e Industrial</title>
+  <meta name="description" content="Projetamos e executamos obras industriais, comerciais e logísticas de grande porte com tecnologia, precisão e excelência em todo o Brasil. +1.000t em estruturas metálicas e +100.000m² em pré-moldados." />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;700;900&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              primary: "#0A3D7A", // Deep Industrial Blue
+              accent: "#F57C00", // Molten Steel Orange
+              dark: "#05070B", // Monumental Architectural Slate
+              gray: "#6D6D6D", // Structural Steel Tone
+              white: "#FFFFFF",
+            }
+          },
+          fontFamily: {
+            sans: ["Inter", "sans-serif"],
+            display: ["Space Grotesk", "sans-serif"],
+            mono: ["JetBrains Mono", "monospace"],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Three.js CDN for 3D WebGL -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --brand-primary: #0A3D7A;
+      --brand-accent: #F57C00;
+      --brand-dark: #05070B;
+      --brand-gray: #6D6D6D;
+      --brand-white: #FFFFFF;
+    }
+
+    body {
+      background-color: #05070B;
+      color: #FFFFFF;
+      overflow-x: hidden;
+      font-family: 'Inter', sans-serif;
+      cursor: default;
+    }
+
+    /* Custom Architectural Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #05070B;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1a2333;
+      border-radius: 3px;
+      border: 1px solid rgba(245, 124, 0, 0.2);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #F57C00;
+    }
+
+    /* CAD Grid Backgrounds */
+    .cad-grid-pattern {
+      background-size: 40px 40px;
+      background-image: 
+        linear-gradient(to right, rgba(109, 109, 109, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(109, 109, 109, 0.08) 1px, transparent 1px);
+    }
+    .cad-grid-dense {
+      background-size: 20px 20px;
+      background-image: 
+        linear-gradient(to right, rgba(10, 61, 122, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 61, 122, 0.12) 1px, transparent 1px);
+    }
+
+    /* Glassmorphism */
+    .glass-panel {
+      background: rgba(10, 20, 36, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Technical Corner Marks */
+    .corner-marks {
+      position: relative;
+    }
+    .corner-marks::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 10px;
+      height: 10px;
+      border-top: 2px solid #F57C00;
+      border-left: 2px solid #F57C00;
+    }
+    .corner-marks::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 10px;
+      height: 10px;
+      border-bottom: 2px solid #F57C00;
+      border-right: 2px solid #F57C00;
+    }
+
+    /* Selection */
+    ::selection {
+      background: #F57C00;
+      color: #05070B;
+    }
+
+    /* Custom Cursor */
+    #cursor-dot {
+      pointer-events: none;
+      position: fixed;
+      z-index: 99999;
+      transform: translate(-50%, -50%);
+      transition: width 0.2s, height 0.2s, background-color 0.2s;
+    }
+    #cursor-ring {
+      pointer-events: none;
+      position: fixed;
+      z-index: 99998;
+      transform: translate(-50%, -50%);
+      transition: transform 0.1s ease-out, width 0.25s, height 0.25s, border-color 0.25s, background-color 0.25s;
+    }
+  </style>
+</head>
+<body class="bg-[#05070B] text-white">
+
+  <!-- Grain Overlay Canvas -->
+  <canvas id="noise-canvas" class="pointer-events-none fixed inset-0 z-40 h-full w-full opacity-25 mix-blend-overlay"></canvas>
+
+  <!-- Custom Magnetic Cursor -->
+  <div id="cursor-dot" class="hidden md:block w-2.5 h-2.5 rounded-full bg-[#F57C00] shadow-[0_0_12px_#F57C00]"></div>
+  <div id="cursor-ring" class="hidden md:flex items-center justify-center w-10 h-10 rounded-full border border-white/30 backdrop-blur-[1px]">
+    <span id="cursor-label" class="font-mono text-[8px] font-bold tracking-widest text-white uppercase px-1 text-center"></span>
+  </div>
+
+  <!-- Audio Toggle Switch -->
+  <button id="sound-btn" onclick="toggleAudio()" class="fixed bottom-6 left-6 z-50 flex items-center gap-2.5 rounded-full border border-white/10 bg-[#05070B]/80 px-3.5 py-2 backdrop-blur-md transition-all hover:border-[#F57C00]/50 hover:bg-[#0A3D7A]/30">
+    <div class="flex items-center gap-0.5">
+      <span class="h-2.5 w-0.5 bg-[#F57C00] animate-pulse"></span>
+      <span class="h-4 w-0.5 bg-[#F57C00] animate-pulse" style="animation-delay: 150ms;"></span>
+      <span class="h-2 w-0.5 bg-[#F57C00] animate-pulse" style="animation-delay: 300ms;"></span>
+    </div>
+    <span id="sound-text" class="font-mono text-[10px] uppercase tracking-wider text-zinc-400">Som: Ativo</span>
+  </button>
+
+  <!-- Floating WhatsApp Beacon -->
+  <div class="fixed bottom-6 right-6 z-50">
+    <a href="https://wa.me/5562984889671?text=Ol%C3%A1%2C%20FT%20Engenharia!%20Gostaria%20de%20falar%20com%20um%20especialista%20sobre%20um%20projeto." target="_blank" rel="noopener noreferrer" class="group relative flex items-center gap-3 rounded-full border border-[#F57C00]/40 bg-[#0A3D7A] px-5 py-3 text-white shadow-[0_0_25px_rgba(245,124,0,0.35)] transition-all duration-300 hover:scale-105 hover:bg-[#F57C00] hover:text-[#05070B]">
+      <span class="relative flex h-3 w-3">
+        <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75"></span>
+        <span class="relative inline-flex h-3 w-3 rounded-full bg-emerald-400"></span>
+      </span>
+      <i data-lucide="message-square" class="w-4 h-4"></i>
+      <span class="font-sans text-xs font-bold uppercase tracking-wider hidden sm:inline">WhatsApp Técnico</span>
+    </a>
+  </div>
+
+  <!-- Preloader Cinematográfico (Apple Vision Pro Inspired) -->
+  <div id="preloader" class="fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-[#05070B] select-none transition-all duration-700">
+    <div class="absolute inset-0 cad-grid-pattern opacity-40"></div>
+    <div class="absolute h-[500px] w-[500px] rounded-full bg-gradient-radial from-[#0A3D7A]/40 via-[#F57C00]/10 to-transparent blur-3xl"></div>
+
+    <div class="relative z-10 flex flex-col items-center px-6 text-center">
+      <!-- FT Logo SVG in Preloader -->
+      <div class="mb-8 scale-110">
+        <div class="flex items-center gap-3">
+          <svg viewBox="0 0 160 140" class="h-16 w-auto" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="ftBluePre" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#1E5EAA" />
+                <stop offset="100%" stopColor="#0A3D7A" />
+              </linearGradient>
+              <linearGradient id="ftOrangePre" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#FF9800" />
+                <stop offset="100%" stopColor="#F57C00" />
+              </linearGradient>
+            </defs>
+            <g stroke="rgba(255,255,255,0.2)" stroke-width="1">
+              <line x1="10" y1="95" x2="150" y2="95" />
+              <line x1="20" y1="130" x2="140" y2="130" />
+              <line x1="25" y1="75" x2="25" y2="130" />
+              <line x1="135" y1="75" x2="135" y2="130" />
+            </g>
+            <rect x="35" y="55" width="18" height="75" fill="#6D6D6D" />
+            <rect x="18" y="125" width="124" height="6" fill="#FFFFFF" />
+            <path d="M 80 5 L 45 42 L 62 42 L 80 23 L 98 42 L 115 42 Z" fill="url(#ftBluePre)" />
+            <path d="M 72 25 L 72 125 L 88 125 L 88 25 Z" fill="url(#ftBluePre)" />
+            <path d="M 80 72 L 35 102 L 35 88 L 80 58 L 125 88 L 125 102 Z" fill="url(#ftOrangePre)" />
+            <path d="M 80 102 L 35 132 L 35 118 L 80 88 L 125 118 L 125 132 Z" fill="url(#ftOrangePre)" />
+          </svg>
+          <div class="flex flex-col text-left">
+            <div class="flex items-baseline gap-1.5">
+              <span class="font-display font-black text-3xl text-white">FT</span>
+              <span class="font-sans font-bold text-xl text-white">engenharia <span class="text-zinc-400">e construções</span></span>
+            </div>
+            <div class="h-[2.5px] w-full bg-[#F57C00] mt-1.5 mb-1 rounded-full shadow-[0_0_8px_rgba(245,124,0,0.5)]"></div>
+            <span class="font-sans uppercase text-[10px] font-semibold tracking-[0.24em] text-zinc-300">Construção civil e industrial</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Laser Beam & Progress Line -->
+      <div class="w-72 h-[2px] bg-white/20 relative my-4 overflow-hidden rounded-full">
+        <div id="progress-bar" class="h-full bg-gradient-to-r from-[#0A3D7A] to-[#F57C00] w-0 transition-all duration-100 shadow-[0_0_10px_#F57C00]"></div>
+      </div>
+
+      <div class="flex items-baseline justify-between w-72 font-mono">
+        <span id="preloader-text" class="text-[11px] uppercase tracking-wider text-zinc-400">CARREGANDO MODELO PARAMÉTRICO</span>
+        <span id="preloader-num" class="text-2xl font-black text-white tracking-tighter">000%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header Navbar -->
+  <header class="fixed top-0 left-0 right-0 z-50 bg-[#05070B]/85 backdrop-blur-xl border-b border-white/10 py-3.5 transition-all">
+    <div class="max-w-7xl mx-auto px-6 sm:px-8 flex items-center justify-between">
+      <!-- Logo -->
+      <a href="#" class="flex items-center gap-3">
+        <svg viewBox="0 0 160 140" class="h-9 w-auto" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="ftBlueNav" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#1E5EAA" />
+              <stop offset="100%" stopColor="#0A3D7A" />
+            </linearGradient>
+            <linearGradient id="ftOrangeNav" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#FF9800" />
+              <stop offset="100%" stopColor="#F57C00" />
+            </linearGradient>
+          </defs>
+          <rect x="35" y="55" width="18" height="75" fill="#6D6D6D" />
+          <rect x="18" y="125" width="124" height="6" fill="#FFFFFF" />
+          <path d="M 80 5 L 45 42 L 62 42 L 80 23 L 98 42 L 115 42 Z" fill="url(#ftBlueNav)" />
+          <path d="M 72 25 L 72 125 L 88 125 L 88 25 Z" fill="url(#ftBlueNav)" />
+          <path d="M 80 72 L 35 102 L 35 88 L 80 58 L 125 88 L 125 102 Z" fill="url(#ftOrangeNav)" />
+          <path d="M 80 102 L 35 132 L 35 118 L 80 88 L 125 118 L 125 132 Z" fill="url(#ftOrangeNav)" />
+        </svg>
+        <div class="flex flex-col">
+          <div class="flex items-baseline gap-1.5">
+            <span class="font-display font-black text-xl text-white">FT</span>
+            <span class="font-sans font-bold text-sm text-white">engenharia <span class="text-zinc-400">e construções</span></span>
+          </div>
+          <div class="h-[2px] w-full bg-[#F57C00] mt-0.5 mb-0.5 rounded-full"></div>
+          <span class="font-sans uppercase text-[8px] font-semibold tracking-[0.2em] text-zinc-300">Construção civil e industrial</span>
+        </div>
+      </a>
+
+      <!-- Nav Links -->
+      <nav class="hidden lg:flex items-center gap-8 rounded-full border border-white/10 bg-[#05070B]/60 px-6 py-2 backdrop-blur-md">
+        <a href="#manifesto" class="text-xs font-medium uppercase tracking-wider text-zinc-300 hover:text-[#F57C00] transition-colors">Engenharia</a>
+        <a href="#servicos" class="text-xs font-medium uppercase tracking-wider text-zinc-300 hover:text-[#F57C00] transition-colors">Capacidades</a>
+        <a href="#portfolio" class="text-xs font-medium uppercase tracking-wider text-zinc-300 hover:text-[#F57C00] transition-colors">Obras</a>
+        <a href="#mapa" class="text-xs font-medium uppercase tracking-wider text-zinc-300 hover:text-[#F57C00] transition-colors">Território</a>
+        <a href="#calculadora" class="text-xs font-medium uppercase tracking-wider text-zinc-300 hover:text-[#F57C00] transition-colors">Simulador</a>
+      </nav>
+
+      <!-- CTA -->
+      <div class="flex items-center gap-4">
+        <a href="#calculadora" class="flex items-center gap-2 rounded-full border border-[#F57C00]/40 bg-[#0A3D7A] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition-all hover:scale-105 hover:bg-[#F57C00] hover:text-black">
+          <span>Iniciar Projeto</span>
+          <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- CHAPTER 01: HERO SECTION -->
+  <section class="relative min-h-screen w-full flex items-center justify-center overflow-hidden bg-[#05070B] pt-28 pb-20">
+    <div class="absolute inset-0 z-0">
+      <div class="absolute inset-0 bg-gradient-to-t from-[#05070B] via-[#05070B]/70 to-[#05070B]/90 z-10"></div>
+      <div class="absolute inset-0 bg-cover bg-center opacity-25 mix-blend-luminosity" style="background-image: url('https://images.unsplash.com/photo-1541888946425-d0fbb180c5f5?q=80&w=2070&auto=format&fit=crop');"></div>
+      <div class="absolute inset-0 cad-grid-pattern opacity-50 z-10"></div>
+      <div class="absolute top-1/4 left-1/5 h-96 w-96 rounded-full bg-[#0A3D7A]/30 blur-[140px] pointer-events-none"></div>
+      <div class="absolute bottom-1/3 right-1/4 h-80 w-80 rounded-full bg-[#F57C00]/15 blur-[140px] pointer-events-none"></div>
+    </div>
+
+    <!-- 3D Three.js WebGL Container -->
+    <div id="webgl-container" class="absolute inset-0 z-10 pointer-events-none opacity-85"></div>
+
+    <div class="relative z-20 max-w-7xl mx-auto px-6 sm:px-8 text-center flex flex-col items-center">
+      <div class="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 backdrop-blur-md mb-8">
+        <span class="h-2 w-2 rounded-full bg-[#F57C00] animate-pulse"></span>
+        <span class="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-300">ENGENHARIA ESTRUTURAL • ALTA PRECISÃO • ESCALA NACIONAL</span>
+      </div>
+
+      <h1 class="font-display font-black text-4xl sm:text-6xl md:text-7xl lg:text-8xl tracking-tighter text-white uppercase leading-[0.95] max-w-5xl">
+        Construindo <br class="hidden sm:inline" />
+        <span class="text-transparent bg-clip-text bg-gradient-to-r from-white via-zinc-200 to-[#F57C00]">estruturas</span> que transformam
+        <span class="relative inline-block text-white">o futuro.<span class="absolute -bottom-2 left-0 right-0 h-1.5 bg-[#F57C00] rounded-full shadow-[0_0_15px_#F57C00]"></span></span>
+      </h1>
+
+      <p class="mt-8 max-w-2xl text-base sm:text-lg md:text-xl text-zinc-300 leading-relaxed font-normal">
+        Projetamos e executamos obras industriais, comerciais e logísticas de grande porte com <strong class="text-white font-semibold">tecnologia</strong>, <strong class="text-white font-semibold">precisão</strong> e <strong class="text-white font-semibold">excelência</strong> em todo o Brasil.
+      </p>
+
+      <div class="mt-10 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 w-full justify-center max-w-md">
+        <a href="#calculadora" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 rounded-full bg-[#0A3D7A] px-8 py-4 text-sm font-bold uppercase tracking-wider text-white shadow-[0_0_30px_rgba(10,61,122,0.6)] border border-[#F57C00]/40 transition-all hover:scale-105 hover:bg-[#F57C00] hover:text-black">
+          <span>Iniciar Projeto</span>
+          <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+        </a>
+        <a href="https://wa.me/5562984889671?text=Ol%C3%A1%2C%20gostaria%20de%20falar%20com%20um%20especialista%20da%20FT%20Engenharia." target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 rounded-full border border-white/20 bg-[#05070B]/80 px-8 py-4 text-sm font-bold uppercase tracking-wider text-white backdrop-blur-md transition-all hover:border-[#F57C00] hover:bg-white/10">
+          <i data-lucide="shield" class="w-4 h-4 text-[#F57C00]"></i>
+          <span>Falar com Especialista</span>
+        </a>
+      </div>
+
+      <!-- Telemetry Strip -->
+      <div class="mt-16 grid grid-cols-2 md:grid-cols-4 gap-4 w-full max-w-4xl border-t border-white/10 pt-6 text-left">
+        <div class="flex items-center gap-3">
+          <i data-lucide="zap" class="w-5 h-5 text-[#F57C00] shrink-0"></i>
+          <div>
+            <p class="font-mono text-[10px] text-zinc-500 uppercase">Aço & Treliças</p>
+            <p class="text-xs font-bold text-white">+1.000t Metálicas</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <i data-lucide="hard-hat" class="w-5 h-5 text-[#0A3D7A] shrink-0"></i>
+          <div>
+            <p class="font-mono text-[10px] text-zinc-500 uppercase">Engenharia Pesada</p>
+            <p class="text-xs font-bold text-white">+100.000m² Pré-moldados</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <i data-lucide="compass" class="w-5 h-5 text-[#F57C00] shrink-0"></i>
+          <div>
+            <p class="font-mono text-[10px] text-zinc-500 uppercase">Alcance</p>
+            <p class="text-xs font-bold text-white">Território Nacional</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400 shrink-0"></i>
+          <div>
+            <p class="font-mono text-[10px] text-zinc-500 uppercase">Certificação</p>
+            <p class="text-xs font-bold text-white">Turn Key & Rigor BIM</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 02: MONUMENT NUMBERS -->
+  <section id="numeros" class="relative py-28 bg-[#05070B] overflow-hidden border-t border-b border-white/10">
+    <div class="absolute inset-0 cad-grid-dense opacity-30 pointer-events-none"></div>
+    <div class="max-w-7xl mx-auto px-6 sm:px-8 relative z-10">
+      <div class="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6">
+        <div>
+          <div class="inline-flex items-center gap-2 font-mono text-xs text-[#F57C00] uppercase tracking-[0.25em] mb-3">
+            <span class="h-1.5 w-6 bg-[#F57C00] rounded-full"></span>
+            <span>DIMENSÃO & ESCALA OPERACIONAL</span>
+          </div>
+          <h2 class="font-display font-black text-3xl sm:text-5xl md:text-6xl text-white uppercase tracking-tight">
+            A grandeza traduzida <br />
+            <span class="text-zinc-400">em números monumentais.</span>
+          </h2>
+        </div>
+        <p class="max-w-md text-sm text-zinc-400 font-mono leading-relaxed">
+          // Métricas auditadas de execução técnica, capacidade fabril e atendimento aos maiores polos industriais do país.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <!-- Card 1 -->
+        <div class="rounded-2xl glass-panel p-8 flex flex-col justify-between min-h-[320px] corner-marks transition-all duration-300 hover:border-[#F57C00]/50 hover:bg-[#0A3D7A]/20">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#F57C00]">CAPACIDADE INDUSTRIAL</span>
+            <i data-lucide="layers" class="w-5 h-5 text-white/70"></i>
+          </div>
+          <div class="my-6">
+            <div class="font-display font-black text-5xl lg:text-6xl text-white tracking-tighter">1.000+</div>
+            <div class="mt-2 font-mono text-xs font-bold uppercase tracking-widest text-[#F57C00]">TONELADAS</div>
+          </div>
+          <p class="text-xs text-zinc-400">Em estruturas metálicas pesadas e treliças de alta resistência.</p>
+        </div>
+
+        <!-- Card 2 -->
+        <div class="rounded-2xl glass-panel p-8 flex flex-col justify-between min-h-[320px] corner-marks transition-all duration-300 hover:border-[#F57C00]/50 hover:bg-[#0A3D7A]/20">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#F57C00]">ÁREA CONSTRUÍDA</span>
+            <i data-lucide="box" class="w-5 h-5 text-white/70"></i>
+          </div>
+          <div class="my-6">
+            <div class="font-display font-black text-5xl lg:text-6xl text-white tracking-tighter">100.000+</div>
+            <div class="mt-2 font-mono text-xs font-bold uppercase tracking-widest text-[#F57C00]">METROS QUADRADOS</div>
+          </div>
+          <p class="text-xs text-zinc-400">Em estruturas pré-moldadas, galpões e centros de distribuição.</p>
+        </div>
+
+        <!-- Card 3 -->
+        <div class="rounded-2xl glass-panel p-8 flex flex-col justify-between min-h-[320px] corner-marks transition-all duration-300 hover:border-[#F57C00]/50 hover:bg-[#0A3D7A]/20">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#F57C00]">COBERTURA TOTAL</span>
+            <i data-lucide="globe" class="w-5 h-5 text-white/70"></i>
+          </div>
+          <div class="my-6">
+            <div class="font-display font-black text-5xl lg:text-6xl text-white tracking-tighter">BRASIL</div>
+            <div class="mt-2 font-mono text-xs font-bold uppercase tracking-widest text-[#F57C00]">27 ESTADOS E DF</div>
+          </div>
+          <p class="text-xs text-zinc-400">Atuação em território nacional com logística e montagem de ponta.</p>
+        </div>
+
+        <!-- Card 4 -->
+        <div class="rounded-2xl glass-panel p-8 flex flex-col justify-between min-h-[320px] corner-marks transition-all duration-300 hover:border-[#F57C00]/50 hover:bg-[#0A3D7A]/20">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#F57C00]">RIGOR DE ENGENHARIA</span>
+            <i data-lucide="shield-check" class="w-5 h-5 text-white/70"></i>
+          </div>
+          <div class="my-6">
+            <div class="font-display font-black text-5xl lg:text-6xl text-white tracking-tighter">100%</div>
+            <div class="mt-2 font-mono text-xs font-bold uppercase tracking-widest text-[#F57C00]">NORMATIZAÇÃO ABNT</div>
+          </div>
+          <p class="text-xs text-zinc-400">Conformidade executiva, cálculo de cargas e zero retrabalho.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 03: MANIFESTO & 6 PILLARS -->
+  <section id="manifesto" class="relative py-32 bg-[#05070B] overflow-hidden">
+    <div class="max-w-7xl mx-auto px-6 sm:px-8 relative z-10">
+      <div class="flex items-center gap-3 mb-6">
+        <span class="h-2 w-2 rounded-full bg-[#F57C00] animate-ping"></span>
+        <span class="font-mono text-xs uppercase tracking-[0.3em] text-[#F57C00]">MANIFESTO DE ENGENHARIA INTELIGENTE</span>
+      </div>
+
+      <h2 class="font-display text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold leading-[1.25] tracking-tight text-white mb-16 max-w-5xl">
+        A <span class="text-[#F57C00]">FT Engenharia</span> redefine a construção civil e industrial através do <span class="underline decoration-[#0A3D7A] decoration-2 underline-offset-8">rigor matemático</span>, da tecnologia paramétrica e da mais alta precisão estrutural em aço e concreto.
+      </h2>
+
+      <!-- 6 Pillars Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div class="rounded-2xl glass-panel p-8 transition-all hover:border-[#0A3D7A] hover:bg-[#0A3D7A]/20">
+          <i data-lucide="target" class="w-8 h-8 text-[#F57C00] mb-4"></i>
+          <h3 class="font-display font-bold text-lg text-white mb-2">Precisão Milimétrica</h3>
+          <p class="text-xs text-zinc-400">Tolerâncias rigorosas em cálculo de tensões, alinhamento a laser e encaixes perfeitos de perfis metálicos.</p>
+          <div class="mt-4 pt-4 border-t border-white/10 font-mono text-[10px] text-[#F57C00]">TOLERÂNCIA: ±1.5MM</div>
+        </div>
+
+        <div class="rounded-2xl glass-panel p-8 transition-all hover:border-[#0A3D7A] hover:bg-[#0A3D7A]/20">
+          <i data-lucide="cpu" class="w-8 h-8 text-[#F57C00] mb-4"></i>
+          <h3 class="font-display font-bold text-lg text-white mb-2">Tecnologia BIM & 3D Scan</h3>
+          <p class="text-xs text-zinc-400">Modelagem digital integrada de ponta a ponta, compatibilização preditiva e eliminação de interferências.</p>
+          <div class="mt-4 pt-4 border-t border-white/10 font-mono text-[10px] text-[#F57C00]">NÍVEL BIM: LOD 400</div>
+        </div>
+
+        <div class="rounded-2xl glass-panel p-8 transition-all hover:border-[#0A3D7A] hover:bg-[#0A3D7A]/20">
+          <i data-lucide="award" class="w-8 h-8 text-[#F57C00] mb-4"></i>
+          <h3 class="font-display font-bold text-lg text-white mb-2">Qualidade Estrutural</h3>
+          <p class="text-xs text-zinc-400">Materiais certificados de alta resistência, ligas de aço estrutural ASTM A572 e concreto de alta performance.</p>
+          <div class="mt-4 pt-4 border-t border-white/10 font-mono text-[10px] text-[#F57C00]">AÇO ASTM A572 / FCK 45+</div>
+        </div>
+
+        <div class="rounded-2xl glass-panel p-8 transition-all hover:border-[#0A3D7A] hover:bg-[#0A3D7A]/20">
+          <i data-lucide="calendar-check" class="w-8 h-8 text-[#F57C00] mb-4"></i>
+          <h3 class="font-display font-bold text-lg text-white mb-2">Planejamento Preditivo</h3>
+          <p class="text-xs text-zinc-400">Gestão executiva linear com acompanhamento em tempo real por drone e cronogramas matemáticos invioláveis.</p>
+          <div class="mt-4 pt-4 border-t border-white/10 font-mono text-[10px] text-[#F57C00]">KPI: 99.8% NO PRAZO</div>
+        </div>
+
+        <div class="rounded-2xl glass-panel p-8 transition-all hover:border-[#0A3D7A] hover:bg-[#0A3D7A]/20">
+          <i data-lucide="shield-alert" class="w-8 h-8 text-[#F57C00] mb-4"></i>
+          <h3 class="font-display font-bold text-lg text-white mb-2">Segurança Nível Zero</h3>
+          <p class="text-xs text-zinc-400">Protocolos rigorosos de segurança do trabalho em altura, içamentos pesados e montagens de grande porte.</p>
+          <div class="mt-4 pt-4 border-t border-white/10 font-mono text-[10px] text-[#F57C00]">PADRÃO NR-18 / NR-35</div>
+        </div>
+
+        <div class="rounded-2xl glass-panel p-8 transition-all hover:border-[#0A3D7A] hover:bg-[#0A3D7A]/20">
+          <i data-lucide="sparkles" class="w-8 h-8 text-[#F57C00] mb-4"></i>
+          <h3 class="font-display font-bold text-lg text-white mb-2">Excelência Turn Key</h3>
+          <p class="text-xs text-zinc-400">Soluções completas: da fundação à entrega das chaves, com responsabilidade técnica total e suporte contínuo.</p>
+          <div class="mt-4 pt-4 border-t border-white/10 font-mono text-[10px] text-[#F57C00]">GARANTIA GLOBAL FT</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 04: SERVICES GRID -->
+  <section id="servicos" class="relative py-32 bg-[#05070B] overflow-hidden border-t border-white/10">
+    <div class="max-w-7xl mx-auto px-6 sm:px-8 relative z-10">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between mb-16 gap-6">
+        <div>
+          <div class="inline-flex items-center gap-2 font-mono text-xs text-[#F57C00] uppercase tracking-[0.3em] mb-3">
+            <span class="h-1.5 w-6 bg-[#F57C00] rounded-full"></span>
+            <span>MÓDULOS DE ENGENHARIA PESADA</span>
+          </div>
+          <h2 class="font-display font-black text-3xl sm:text-5xl md:text-6xl text-white uppercase tracking-tight">
+            Capacidades executivas <br />
+            <span class="text-transparent bg-clip-text bg-gradient-to-r from-white via-zinc-400 to-[#F57C00]">sem limites de escala.</span>
+          </h2>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <!-- 8 Services Cards -->
+        <div class="rounded-2xl glass-panel p-6 border border-white/10 hover:border-[#F57C00] transition-all">
+          <i data-lucide="factory" class="w-6 h-6 text-[#F57C00] mb-3"></i>
+          <h3 class="font-display font-bold text-lg text-white mb-1">Construção Industrial</h3>
+          <p class="text-xs text-zinc-400">Plantas fabris, fundações pesadas e pisos de alta resistência até 10t/m².</p>
+        </div>
+        <div class="rounded-2xl glass-panel p-6 border border-white/10 hover:border-[#F57C00] transition-all">
+          <i data-lucide="grid" class="w-6 h-6 text-[#F57C00] mb-3"></i>
+          <h3 class="font-display font-bold text-lg text-white mb-1">Estruturas Metálicas</h3>
+          <p class="text-xs text-zinc-400">Treliças pesadas, perfis de aço soldado, vãos livres monumentais e laudos ultrassom.</p>
+        </div>
+        <div class="rounded-2xl glass-panel p-6 border border-white/10 hover:border-[#F57C00] transition-all">
+          <i data-lucide="layers" class="w-6 h-6 text-[#F57C00] mb-3"></i>
+          <h3 class="font-display font-bold text-lg text-white mb-1">Pré-Moldados</h3>
+          <p class="text-xs text-zinc-400">Pilares, vigas e lajes alveolares protendidas com controle fabril milimétrico.</p>
+        </div>
+        <div class="rounded-2xl glass-panel p-6 border border-white/10 hover:border-[#F57C00] transition-all">
+          <i data-lucide="warehouse" class="w-6 h-6 text-[#F57C00] mb-3"></i>
+          <h3 class="font-display font-bold text-lg text-white mb-1">Galpões de Grande Porte</h3>
+          <p class="text-xs text-zinc-400">Obras completas para armazenagem, manufatura e agronegócio com pé direito até 14m.</p>
+        </div>
+        <div class="rounded-2xl glass-panel p-6 border border-white/10 hover:border-[#F57C00] transition-all">
+          <i data-lucide="truck" class="w-6 h-6 text-[#F57C00] mb-3"></i>
+          <h3 class="font-display font-bold text-lg text-white mb-1">Centros Logísticos</h3>
+          <p class="text-xs text-zinc-400">Complexos padrão Big Box classe A+ com docas automatizadas e pátios reforçados.</p>
+        </div>
+        <div class="rounded-2xl glass-panel p-6 border border-white/10 hover:border-[#F57C00] transition-all">
+          <i data-lucide="building-2" class="w-6 h-6 text-[#F57C00] mb-3"></i>
+          <h3 class="font-display font-bold text-lg text-white mb-1">Construção Comercial</h3>
+          <p class="text-xs text-zinc-400">Edifícios corporativos, concessionárias, atacarejos e centros de compras arrojados.</p>
+        </div>
+        <div class="rounded-2xl glass-panel p-6 border border-white/10 hover:border-[#F57C00] transition-all">
+          <i data-lucide="key-round" class="w-6 h-6 text-[#F57C00] mb-3"></i>
+          <h3 class="font-display font-bold text-lg text-white mb-1">Modalidade Turn Key</h3>
+          <p class="text-xs text-zinc-400">Solução chave na mão com preço fechado, projeto, execução e entrega pronta para operar.</p>
+        </div>
+        <div class="rounded-2xl glass-panel p-6 border border-white/10 hover:border-[#F57C00] transition-all">
+          <i data-lucide="briefcase" class="w-6 h-6 text-[#F57C00] mb-3"></i>
+          <h3 class="font-display font-bold text-lg text-white mb-1">Gerenciamento de Obras</h3>
+          <p class="text-xs text-zinc-400">Fiscalização técnica, controle de custos, cronograma BIM e garantia total de qualidade.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 05: PORTFOLIO SHOWCASE -->
+  <section id="portfolio" class="relative py-32 bg-[#05070B] overflow-hidden border-t border-white/10">
+    <div class="max-w-7xl mx-auto px-6 sm:px-8 relative z-10">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between mb-16 gap-6">
+        <div>
+          <div class="inline-flex items-center gap-2 font-mono text-xs text-[#F57C00] uppercase tracking-[0.3em] mb-3">
+            <span class="h-1.5 w-6 bg-[#F57C00] rounded-full"></span>
+            <span>PORTFÓLIO DE GRANDES OBRAS</span>
+          </div>
+          <h2 class="font-display font-black text-3xl sm:text-5xl md:text-6xl text-white uppercase tracking-tight">
+            Monumentos erguidos <br />
+            <span class="text-zinc-400">com precisão absoluta.</span>
+          </h2>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <!-- Project 1 -->
+        <div class="group relative rounded-3xl overflow-hidden border border-white/15 bg-[#05070B] min-h-[480px] p-8 flex flex-col justify-end transition-all hover:border-[#F57C00]">
+          <div class="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105" style="background-image: url('https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?q=80&w=2070&auto=format&fit=crop');"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-[#05070B] via-[#05070B]/60 to-transparent"></div>
+          <div class="relative z-10 space-y-2">
+            <span class="font-mono text-[10px] bg-[#F57C00] text-black px-3 py-1 rounded-full font-bold uppercase">45.000 m² • GOIÁS</span>
+            <h3 class="font-display font-black text-2xl sm:text-3xl text-white uppercase">Mega Centro Logístico Intermodal</h3>
+            <p class="text-xs text-zinc-300">48 Docas automatizadas, piso nivelado a laser com tolerância zero e 620t de aço montado.</p>
+          </div>
+        </div>
+
+        <!-- Project 2 -->
+        <div class="group relative rounded-3xl overflow-hidden border border-white/15 bg-[#05070B] min-h-[480px] p-8 flex flex-col justify-end transition-all hover:border-[#F57C00]">
+          <div class="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105" style="background-image: url('https://images.unsplash.com/photo-1504917599217-d4dc5ebe6122?q=80&w=2070&auto=format&fit=crop');"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-[#05070B] via-[#05070B]/60 to-transparent"></div>
+          <div class="relative z-10 space-y-2">
+            <span class="font-mono text-[10px] bg-[#F57C00] text-black px-3 py-1 rounded-full font-bold uppercase">32.000 m² • MATO GROSSO</span>
+            <h3 class="font-display font-black text-2xl sm:text-3xl text-white uppercase">Complexo Industrial AgroTech</h3>
+            <p class="text-xs text-zinc-300">Planta de processamento com pontes rolantes de 25t e 850t de estrutura metálica.</p>
+          </div>
+        </div>
+
+        <!-- Project 3 -->
+        <div class="group relative rounded-3xl overflow-hidden border border-white/15 bg-[#05070B] min-h-[480px] p-8 flex flex-col justify-end transition-all hover:border-[#F57C00]">
+          <div class="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105" style="background-image: url('https://images.unsplash.com/photo-1581092160607-ee22621dd758?q=80&w=2070&auto=format&fit=crop');"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-[#05070B] via-[#05070B]/60 to-transparent"></div>
+          <div class="relative z-10 space-y-2">
+            <span class="font-mono text-[10px] bg-[#F57C00] text-black px-3 py-1 rounded-full font-bold uppercase">18.000 m² • MINAS GERAIS</span>
+            <h3 class="font-display font-black text-2xl sm:text-3xl text-white uppercase">Usina de Processamento Pesado</h3>
+            <p class="text-xs text-zinc-300">Pórticos metálicos soldados, mezaninos industriais e pintura anticorrosiva classe C5-M.</p>
+          </div>
+        </div>
+
+        <!-- Project 4 -->
+        <div class="group relative rounded-3xl overflow-hidden border border-white/15 bg-[#05070B] min-h-[480px] p-8 flex flex-col justify-end transition-all hover:border-[#F57C00]">
+          <div class="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105" style="background-image: url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=2070&auto=format&fit=crop');"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-[#05070B] via-[#05070B]/60 to-transparent"></div>
+          <div class="relative z-10 space-y-2">
+            <span class="font-mono text-[10px] bg-[#F57C00] text-black px-3 py-1 rounded-full font-bold uppercase">22.500 m² • DISTRITO FEDERAL</span>
+            <h3 class="font-display font-black text-2xl sm:text-3xl text-white uppercase">Centro Comercial & Corporativo</h3>
+            <p class="text-xs text-zinc-300">Marquise em balanço de 12 metros, estrutura mista de aço e lajes alveolares protendidas.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 06: BRAZIL RADAR MAP -->
+  <section id="mapa" class="relative py-32 bg-[#05070B] overflow-hidden border-t border-white/10">
+    <div class="max-w-7xl mx-auto px-6 sm:px-8 relative z-10">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between mb-16 gap-6">
+        <div>
+          <div class="inline-flex items-center gap-2 font-mono text-xs text-[#F57C00] uppercase tracking-[0.3em] mb-3">
+            <span class="h-1.5 w-6 bg-[#F57C00] rounded-full"></span>
+            <span>LOGÍSTICA & ALCANCE ESTRATÉGICO</span>
+          </div>
+          <h2 class="font-display font-black text-3xl sm:text-5xl md:text-6xl text-white uppercase tracking-tight">
+            Presença e execução <br />
+            <span class="text-zinc-400">em todo o território nacional.</span>
+          </h2>
+        </div>
+      </div>
+
+      <div class="rounded-3xl border border-white/15 glass-panel p-8 sm:p-12 text-center">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-6 font-mono text-left">
+          <div class="rounded-xl bg-white/5 p-4 border border-white/10">
+            <span class="text-[10px] text-[#F57C00] font-bold block">MATRIZ / HUB</span>
+            <span class="text-base font-bold text-white block">Goiás (GO)</span>
+            <span class="text-[10px] text-zinc-400">Fábrica & Operações</span>
+          </div>
+          <div class="rounded-xl bg-white/5 p-4 border border-white/10">
+            <span class="text-[10px] text-[#F57C00] font-bold block">POLO CORPORATIVO</span>
+            <span class="text-base font-bold text-white block">Brasília (DF)</span>
+            <span class="text-[10px] text-zinc-400">Comercial & Mistas</span>
+          </div>
+          <div class="rounded-xl bg-white/5 p-4 border border-white/10">
+            <span class="text-[10px] text-[#F57C00] font-bold block">EIXO SUDESTE</span>
+            <span class="text-base font-bold text-white block">São Paulo (SP)</span>
+            <span class="text-[10px] text-zinc-400">Centros Logísticos</span>
+          </div>
+          <div class="rounded-xl bg-white/5 p-4 border border-white/10">
+            <span class="text-[10px] text-[#F57C00] font-bold block">TRIÂNGULO</span>
+            <span class="text-base font-bold text-white block">Minas Gerais (MG)</span>
+            <span class="text-[10px] text-zinc-400">Usinas & Fabris</span>
+          </div>
+          <div class="rounded-xl bg-white/5 p-4 border border-white/10">
+            <span class="text-[10px] text-[#F57C00] font-bold block">AGROINDUSTRIAL</span>
+            <span class="text-base font-bold text-white block">Mato Grosso (MT)</span>
+            <span class="text-[10px] text-zinc-400">Galpões Agro</span>
+          </div>
+          <div class="rounded-xl bg-white/5 p-4 border border-white/10">
+            <span class="text-[10px] text-[#F57C00] font-bold block">NORDESTE & SUL</span>
+            <span class="text-base font-bold text-white block">BA / PR / SC</span>
+            <span class="text-[10px] text-zinc-400">Mobilidade Nacional</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 07: ENGINEERING CALCULATOR -->
+  <section id="calculadora" class="relative py-32 bg-[#05070B] overflow-hidden border-t border-white/10">
+    <div class="max-w-7xl mx-auto px-6 sm:px-8 relative z-10">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between mb-16 gap-6">
+        <div>
+          <div class="inline-flex items-center gap-2 font-mono text-xs text-[#F57C00] uppercase tracking-[0.3em] mb-3">
+            <span class="h-1.5 w-6 bg-[#F57C00] rounded-full"></span>
+            <span>SIMULADOR ESTRUTURAL TURN KEY</span>
+          </div>
+          <h2 class="font-display font-black text-3xl sm:text-5xl md:text-6xl text-white uppercase tracking-tight">
+            Calcule a escala <br />
+            <span class="text-zinc-400">do seu próximo empreendimento.</span>
+          </h2>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <!-- Inputs -->
+        <div class="lg:col-span-7 rounded-3xl glass-panel p-6 sm:p-10 border border-white/15 space-y-6">
+          <div>
+            <label class="block font-mono text-xs text-[#F57C00] uppercase tracking-wider mb-2">Área Construída Estimada</label>
+            <div class="flex items-center justify-between mb-2">
+              <span id="calc-area-label" class="font-mono text-2xl font-bold text-white">5.000 m²</span>
+            </div>
+            <input id="calc-area-input" type="range" min="500" max="50000" step="250" value="5000" oninput="updateCalculator()" class="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#F57C00]">
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="setCalcType('Galpão Logístico')" class="calc-type-btn rounded-xl p-3 text-xs font-bold uppercase bg-[#0A3D7A] border border-[#F57C00] text-white">Galpão Logístico</button>
+            <button onclick="setCalcType('Planta Industrial')" class="calc-type-btn rounded-xl p-3 text-xs font-bold uppercase bg-white/5 border border-white/10 text-zinc-400">Planta Industrial</button>
+          </div>
+        </div>
+
+        <!-- Outputs -->
+        <div class="lg:col-span-5 rounded-3xl glass-panel p-8 border border-white/15 bg-gradient-to-b from-[#0A3D7A]/30 to-[#05070B] space-y-4">
+          <div class="flex justify-between items-center border-b border-white/10 pb-3">
+            <span class="font-mono text-xs text-[#F57C00]">ESTIMATIVA PARAMÉTRICA</span>
+            <span class="font-mono text-xs text-zinc-400">PRECISÃO BIM</span>
+          </div>
+
+          <div class="rounded-xl bg-white/5 p-4 flex justify-between items-center">
+            <span class="text-xs text-zinc-400">Aço Estimado</span>
+            <span id="calc-steel" class="font-display font-bold text-2xl text-white">~110 Toneladas</span>
+          </div>
+
+          <div class="rounded-xl bg-white/5 p-4 flex justify-between items-center">
+            <span class="text-xs text-zinc-400">Concreto Técnico</span>
+            <span id="calc-concrete" class="font-display font-bold text-2xl text-white">~900 m³</span>
+          </div>
+
+          <div class="rounded-xl bg-white/5 p-4 flex justify-between items-center">
+            <span class="text-xs text-zinc-400">Benchmark Prazo</span>
+            <span id="calc-timeline" class="font-display font-bold text-2xl text-[#F57C00]">~5 Meses</span>
+          </div>
+
+          <button onclick="sendCalculatedQuote()" class="w-full mt-4 flex items-center justify-center gap-2 rounded-2xl bg-[#F57C00] py-4 text-xs font-black uppercase text-black hover:bg-white transition-all shadow-[0_0_20px_rgba(245,124,0,0.5)]">
+            <span>Enviar Briefing no WhatsApp</span>
+            <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 08: MONUMENT CTA -->
+  <section class="relative min-h-[85vh] w-full flex items-center justify-center bg-[#05070B] overflow-hidden py-32 border-t border-white/10">
+    <div class="relative z-10 max-w-5xl mx-auto px-6 sm:px-8 text-center flex flex-col items-center">
+      <div class="inline-flex items-center gap-2 rounded-full border border-[#F57C00]/30 bg-[#0A3D7A]/30 px-4 py-1.5 mb-8">
+        <span class="h-2 w-2 rounded-full bg-[#F57C00] animate-ping"></span>
+        <span class="font-mono text-xs text-[#F57C00] uppercase tracking-[0.25em] font-semibold">PRONTOS PARA O EXTRAORDINÁRIO</span>
+      </div>
+
+      <h2 class="font-display font-black text-4xl sm:text-6xl md:text-7xl lg:text-8xl uppercase tracking-tighter text-white leading-[0.95]">
+        Vamos construir <br />
+        <span class="text-transparent bg-clip-text bg-gradient-to-r from-white via-zinc-200 to-[#F57C00]">algo extraordinário.</span>
+      </h2>
+
+      <div class="mt-12 flex flex-col sm:flex-row items-center gap-5 w-full justify-center max-w-xl">
+        <a href="#calculadora" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 rounded-full bg-[#0A3D7A] px-9 py-5 text-sm font-black uppercase tracking-wider text-white shadow-[0_0_35px_rgba(10,61,122,0.8)] border border-[#F57C00]/40 transition-all hover:scale-105 hover:bg-[#F57C00] hover:text-black">
+          <span>Solicitar Orçamento</span>
+          <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+        </a>
+        <a href="https://wa.me/5562984889671?text=Ol%C3%A1%2C%20FT%20Engenharia!%20Gostaria%20de%20solicitar%20um%20or%C3%A7amento%20para%20nossa%20obra." target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 rounded-full border border-white/20 bg-[#05070B]/90 px-9 py-5 text-sm font-black uppercase tracking-wider text-white transition-all hover:border-[#F57C00] hover:bg-white/10">
+          <i data-lucide="message-square" class="w-4 h-4 text-[#F57C00]"></i>
+          <span>WhatsApp: +55 62 98488-9671</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 09: MINIMAL FOOTER -->
+  <footer class="relative bg-[#05070B] text-white border-t border-white/10 pt-16 pb-12">
+    <div class="max-w-7xl mx-auto px-6 sm:px-8">
+      <div class="flex flex-col md:flex-row justify-between items-center gap-8 pb-12 border-b border-white/10">
+        <div>
+          <div class="flex items-baseline gap-1.5">
+            <span class="font-display font-black text-2xl text-white">FT</span>
+            <span class="font-sans font-bold text-lg text-white">engenharia <span class="text-zinc-400">e construções</span></span>
+          </div>
+          <p class="text-xs text-zinc-400 mt-1">Construção Civil e Industrial • Atuação Nacional</p>
+        </div>
+        <div class="font-mono text-xs text-zinc-400">
+          <span>HORÁRIO OFICIAL DE BRASÍLIA: </span>
+          <span id="footer-time" class="text-[#F57C00] font-bold">12:00:00 GMT-3</span>
+        </div>
+      </div>
+      <div class="pt-6 flex justify-between items-center text-zinc-500 font-mono text-[10px]">
+        <span>© 2026 FT ENGENHARIA E CONSTRUÇÕES</span>
+        <span>PADRÃO ABNT / BIM LOD 400</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts Logic -->
+  <script>
+    // Initialize Lucide Icons
+    lucide.createIcons();
+
+    // Live Brasília Time
+    function updateClock() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" });
+      const el = document.getElementById("footer-time");
+      if (el) el.innerText = timeStr + " GMT-3";
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // Preloader Animation
+    let progress = 0;
+    const pBar = document.getElementById("progress-bar");
+    const pNum = document.getElementById("preloader-num");
+    const preloader = document.getElementById("preloader");
+
+    const pInterval = setInterval(() => {
+      progress += Math.floor(Math.random() * 5) + 3;
+      if (progress >= 100) {
+        progress = 100;
+        clearInterval(pInterval);
+        pBar.style.width = "100%";
+        pNum.innerText = "100%";
+        setTimeout(() => {
+          preloader.style.opacity = "0";
+          preloader.style.transform = "scale(1.05)";
+          setTimeout(() => preloader.style.display = "none", 700);
+        }, 400);
+      } else {
+        pBar.style.width = progress + "%";
+        pNum.innerText = (progress < 10 ? "00" : progress < 100 ? "0" : "") + progress + "%";
+      }
+    }, 35);
+
+    // Three.js WebGL Interactive 3D Space-Truss Sculpture
+    const container = document.getElementById("webgl-container");
+    if (container) {
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.z = 8;
+
+      const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      const monumentGroup = new THREE.Group();
+      scene.add(monumentGroup);
+
+      // Steel nodes
+      const nodeCount = 32;
+      const nodes = [];
+      for (let i = 0; i < nodeCount; i++) {
+        const u = Math.random();
+        const v = Math.random();
+        const theta = u * 2.0 * Math.PI;
+        const phi = Math.acos(2.0 * v - 1.0);
+        const r = 2.8 * (0.8 + 0.3 * Math.sin(theta * 3));
+        const x = r * Math.sin(phi) * Math.cos(theta);
+        const y = r * Math.sin(phi) * Math.sin(theta);
+        const z = r * Math.cos(phi) * 0.7;
+        const vec = new THREE.Vector3(x, y, z);
+        nodes.push(vec);
+
+        const nodeGeo = new THREE.SphereGeometry(i % 5 === 0 ? 0.08 : 0.05, 12, 12);
+        const nodeMat = new THREE.MeshBasicMaterial({ color: i % 5 === 0 ? 0xF57C00 : 0x0A3D7A });
+        const mesh = new THREE.Mesh(nodeGeo, nodeMat);
+        mesh.position.copy(vec);
+        monumentGroup.add(mesh);
+      }
+
+      // Steel Struts
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          if (nodes[i].distanceTo(nodes[j]) < 2.0) {
+            const lineGeo = new THREE.BufferGeometry().setFromPoints([nodes[i], nodes[j]]);
+            const lineMat = new THREE.LineBasicMaterial({
+              color: (i + j) % 7 === 0 ? 0xF57C00 : 0x0A3D7A,
+              transparent: true,
+              opacity: 0.6
+            });
+            const line = new THREE.Line(lineGeo, lineMat);
+            monumentGroup.add(line);
+          }
+        }
+      }
+
+      // Mouse Inertia
+      let mouseX = 0, mouseY = 0;
+      window.addEventListener("mousemove", (e) => {
+        mouseX = (e.clientX - window.innerWidth / 2) * 0.0008;
+        mouseY = (e.clientY - window.innerHeight / 2) * 0.0008;
+      });
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        monumentGroup.rotation.y += 0.004 + mouseX;
+        monumentGroup.rotation.x += 0.002 + mouseY;
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    // Custom Cursor tracking
+    const dot = document.getElementById("cursor-dot");
+    const ring = document.getElementById("cursor-ring");
+    window.addEventListener("mousemove", (e) => {
+      if (dot && ring) {
+        dot.style.left = e.clientX + "px";
+        dot.style.top = e.clientY + "px";
+        ring.style.left = e.clientX + "px";
+        ring.style.top = e.clientY + "px";
+      }
+    });
+
+    // Web Audio Synthesizer
+    let audioCtx = null;
+    let isMuted = false;
+    function playTactileSound() {
+      if (isMuted) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.04);
+        gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.04);
+      } catch(e){}
+    }
+    function toggleAudio() {
+      isMuted = !isMuted;
+      document.getElementById("sound-text").innerText = isMuted ? "Som: Mudo" : "Som: Ativo";
+    }
+
+    // Calculator Logic
+    let currentCalcType = "Galpão Logístico";
+    function setCalcType(type) {
+      playTactileSound();
+      currentCalcType = type;
+      document.querySelectorAll(".calc-type-btn").forEach(b => {
+        if (b.innerText.includes(type.split(" ")[0])) {
+          b.className = "calc-type-btn rounded-xl p-3 text-xs font-bold uppercase bg-[#0A3D7A] border border-[#F57C00] text-white";
+        } else {
+          b.className = "calc-type-btn rounded-xl p-3 text-xs font-bold uppercase bg-white/5 border border-white/10 text-zinc-400";
+        }
+      });
+      updateCalculator();
+    }
+
+    function updateCalculator() {
+      const area = parseInt(document.getElementById("calc-area-input").value);
+      document.getElementById("calc-area-label").innerText = area.toLocaleString("pt-BR") + " m²";
+      const steel = Math.round(area * 0.022);
+      const concrete = Math.round(area * 0.18);
+      const months = Math.max(3, Math.round((area / 1000) * 0.8 + 1));
+
+      document.getElementById("calc-steel").innerText = "~" + steel + " Toneladas";
+      document.getElementById("calc-concrete").innerText = "~" + concrete.toLocaleString("pt-BR") + " m³";
+      document.getElementById("calc-timeline").innerText = "~" + months + " Meses";
+    }
+
+    function sendCalculatedQuote() {
+      const area = document.getElementById("calc-area-input").value;
+      const steel = document.getElementById("calc-steel").innerText;
+      const timeline = document.getElementById("calc-timeline").innerText;
+      const msg = encodeURIComponent(
+        `Olá, FT Engenharia e Construções!\n\nGostaria de um orçamento para:\n• Tipo: ${currentCalcType}\n• Área: ${area} m²\n• Previsão: ${steel} / ${timeline}\n\nPodemos falar com um engenheiro?`
+      );
+      window.open(`https://wa.me/5562984889671?text=${msg}`, "_blank");
+    }
+  </script>
+</body>
+</html>
